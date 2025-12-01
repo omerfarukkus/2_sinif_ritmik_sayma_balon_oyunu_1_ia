@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ritmik Balonlar - 2. Sınıf</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<style>
+body {
+font-family: 'Quicksand', sans-serif;
+margin: 0;
+padding: 0;
+overflow: hidden;
+background-color: #fdfdfd;
+touch-action: none;
+}
+
+/* Kareli Matematik Defteri Görünümü */
+.notebook-bg {
+background-color: #ffffff;
+background-image: 
+linear-gradient(90deg, transparent 59px, #fca5a5 59px, #fca5a5 61px, transparent 61px), /* Kırmızı Kenar Çizgisi */
+linear-gradient(#e2e8f0 1px, transparent 1px), /* Yatay Çizgiler */
+linear-gradient(90deg, #e2e8f0 1px, transparent 1px); /* Dikey Çizgiler */
+background-size: 100% 100%, 25px 25px, 25px 25px; /* Kare boyutu 25px */
+background-position: 0 0, 0 0, 0 0;
+background-attachment: fixed;
+}
+
+#gameCanvas {
+display: block;
+width: 100%;
+height: 100%;
+position: absolute;
+top: 0;
+left: 0;
+z-index: 1;
+}
+
+/* UI Katmanı */
+#ui-layer {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+z-index: 10;
+pointer-events: none;
+}
+
+.hud-bar {
+background: rgba(255, 255, 255, 0.95);
+box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+border-bottom: 2px solid #cbd5e1;
+pointer-events: auto;
+}
+
+/* Modallar */
+.modal-overlay {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+background: rgba(30, 41, 59, 0.85);
+display: flex;
+justify-content: center;
+align-items: center;
+z-index: 50;
+backdrop-filter: blur(4px);
+}
+
+.modal-box {
+background: #334155;
+color: white;
+padding: 2rem;
+border-radius: 1rem;
+text-align: center;
+max-width: 90%;
+width: 400px;
+box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+border: 4px solid #854d0e;
+}
+
+.btn-start {
+background: #4ade80;
+color: #fff;
+padding: 12px 32px;
+border-radius: 8px;
+font-size: 1.25rem;
+font-weight: 700;
+border: none;
+cursor: pointer;
+transition: transform 0.1s, background 0.2s;
+box-shadow: 0 4px 0 #22c55e;
+margin-top: 20px;
+}
+
+.btn-start:active {
+transform: translateY(4px);
+box-shadow: none;
+}
+
+/* Soru Kutusu */
+.question-container {
+position: absolute;
+top: 80px;
+left: 50%;
+transform: translateX(-50%);
+background: white;
+padding: 15px 30px;
+border-radius: 10px; /* Daha karemsi köşe */
+box-shadow: 4px 4px 0px rgba(0,0,0,0.1); /* Defter stili gölge */
+border: 2px solid #94a3b8;
+font-size: 1.5rem;
+font-weight: bold;
+color: #334155;
+text-align: center;
+min-width: 320px;
+pointer-events: auto;
+}
+
+.missing-number {
+color: #ef4444;
+display: inline-block;
+min-width: 45px;
+border-bottom: 3px solid #ef4444;
+text-align: center;
+}
+
+.floating-text {
+position: absolute;
+font-weight: bold;
+font-size: 24px;
+animation: floatUp 1s ease-out forwards;
+pointer-events: none;
+text-shadow: 2px 2px 0px white;
+}
+
+@keyframes floatUp {
+0% { opacity: 1; transform: translateY(0) scale(1); }
+100% { opacity: 0; transform: translateY(-50px) scale(1.5); }
+}
+
+.hidden { display: none !important; }
+
+.star-icon {
+color: #fbbf24;
+font-size: 2.5rem;
+margin: 0 5px;
+}
+.star-empty { color: #475569; }
+</style>
+</head>
+<body class="notebook-bg">
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui-layer">
+<div class="hud-bar flex justify-between items-center p-4">
+<div class="text-xl font-bold text-slate-700">
+Puan: <span id="scoreDisplay">0</span>
+</div>
+<div class="text-lg font-bold text-slate-500">
+Soru: <span id="questionCountDisplay">1</span>/15
+</div>
+<div class="text-xl font-bold text-slate-700 flex items-center gap-1">
+Can: <div id="livesDisplay" class="flex gap-1"></div>
+</div>
+</div>
+
+<div id="questionBox" class="question-container hidden"></div>
+</div>
+
+<!-- Start Modal -->
+<div id="startModal" class="modal-overlay">
+<div class="modal-box relative">
+<h1 class="text-3xl font-bold mb-2">Ritmik Balonlar</h1>
+<p class="text-yellow-400 font-bold mb-4">Matematik Defteri</p>
+
+<div class="text-left text-sm space-y-3 mb-6 bg-slate-700/50 p-4 rounded-lg">
+<div class="flex items-center gap-3">
+<i class="fas fa-check text-green-400"></i>
+<span>Doğru balonu patlat (+10 Puan)</span>
+</div>
+<div class="flex items-center gap-3">
+<i class="fas fa-times text-red-400"></i>
+<span>Yanlış balona dokunma (-5 Puan)</span>
+</div>
+<div class="flex items-center gap-3">
+<i class="fas fa-heart text-pink-400"></i>
+<span>4 Can hakkın var</span>
+</div>
+<div class="flex items-center gap-3">
+<i class="fas fa-star text-yellow-400"></i>
+<span>Sayılar 2 basamaklıdır (10-99)</span>
+</div>
+</div>
+
+<button class="btn-start" onclick="startGame()">
+<i class="fas fa-play mr-2"></i> BAŞLA
+</button>
+</div>
+</div>
+
+<!-- Game Over Modal -->
+<div id="gameOverModal" class="modal-overlay hidden">
+<div class="modal-box">
+<h2 id="endTitle" class="text-3xl font-bold mb-4">Oyun Bitti!</h2>
+<div id="starContainer" class="flex justify-center mb-4"></div>
+<p class="text-xl mb-2">Toplam Puanın:</p>
+<div id="finalScore" class="text-4xl font-bold text-green-400 mb-6">0</div>
+<button class="btn-start bg-blue-500 shadow-blue-700" onclick="resetGame()">
+<i class="fas fa-redo mr-2"></i> Tekrar Oyna
+</button>
+</div>
+</div>
+
+<script>
+const config = {
+totalQuestions: 15,
+maxLives: 4,
+pointsCorrect: 10,
+pointsWrong: -5,
+steps: [2, 3, 4, 5, 10],
+balloonSpeedBase: 1.5,
+balloonSpeedIncrease: 0.1
+};
+
+let state = {
+score: 0,
+lives: 4,
+currentQuestionIndex: 0,
+gameActive: false,
+currentQuestion: null,
+balloons: [],
+lastSpawnTime: 0,
+spawnInterval: 2500,
+questionSolved: false
+};
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const uiLayer = document.getElementById('ui-layer');
+const questionBox = document.getElementById('questionBox');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const livesDisplay = document.getElementById('livesDisplay');
+const qCountDisplay = document.getElementById('questionCountDisplay');
+const startModal = document.getElementById('startModal');
+const gameOverModal = document.getElementById('gameOverModal');
+
+function resizeCanvas() {
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function generateQuestion() {
+const step = config.steps[Math.floor(Math.random() * config.steps.length)];
+const isForward = Math.random() > 0.4; 
+const length = 4;
+
+let startNum;
+let sequence = [];
+
+// 2 Basamaklı Sayı Mantığı (10 - 99 arası)
+// Sayılar ritmik katlar olmalı (Örn: 12, 14, 16... yerine 13, 15... olmamalı, temiz görünsün diye katları seçiyoruz)
+
+if (isForward) {
+// İleri sayarken: Başlangıç + (3 * adım) <= 99 OLMALI
+// Aynı zamanda Başlangıç >= 10 OLMALI
+
+// Minimum katsayı: Sayı en az 10 olmalı. Yani step*k >= 10
+const minK = Math.ceil(10 / step);
+
+// Maksimum katsayı: Son sayı (başlangıç + 3*step) en fazla 99 olmalı.
+// start + (length-1)*step <= 99 => k*step <= 99 - (length-1)*step
+const maxVal = 99 - ((length - 1) * step);
+const maxK = Math.floor(maxVal / step);
+
+// Rastgele bir katsayı seç
+if (maxK >= minK) {
+const k = Math.floor(Math.random() * (maxK - minK + 1)) + minK;
+startNum = k * step;
+} else {
+startNum = 10; // Fallback
+}
+
+for (let i = 0; i < length; i++) {
+sequence.push(startNum + (i * step));
+}
+
+} else {
+// Geri sayarken: Başlangıç <= 99 OLMALI
+// Son sayı (Başlangıç - 3*step) >= 10 OLMALI
+
+// Minimum katsayı: Son sayı >= 10 => start - (length-1)*step >= 10
+// k*step >= 10 + (length-1)*step
+const minVal = 10 + ((length - 1) * step);
+const minK = Math.ceil(minVal / step);
+
+// Maksimum katsayı: start <= 99 => k*step <= 99
+const maxK = Math.floor(99 / step);
+
+if (maxK >= minK) {
+const k = Math.floor(Math.random() * (maxK - minK + 1)) + minK;
+startNum = k * step;
+} else {
+startNum = 90; // Fallback
+}
+
+for (let i = 0; i < length; i++) {
+sequence.push(startNum - (i * step));
+}
+}
+
+const hideIndex = Math.floor(Math.random() * (length - 1)) + 1;
+const answer = sequence[hideIndex];
+sequence[hideIndex] = null;
+
+return { sequence, answer, step, isForward };
+}
+
+class Balloon {
+constructor(text, isCorrect) {
+this.r = 35 + Math.random() * 10;
+this.x = Math.random() * (canvas.width - 2 * this.r) + this.r;
+this.y = canvas.height + this.r + 50;
+this.text = text;
+this.isCorrect = isCorrect;
+this.speed = config.balloonSpeedBase + (state.currentQuestionIndex * 0.05);
+this.wobbleOffset = Math.random() * 100;
+this.color = this.getRandomColor();
+this.popped = false;
+this.stringPath = this.generateString();
+}
+
+getRandomColor() {
+const hues = [330, 340, 350, 200, 210];
+const hue = hues[Math.floor(Math.random() * hues.length)];
+return `hsl(${hue}, 80%, 75%)`;
+}
+
+generateString() {
+let points = [];
+for(let i=0; i<4; i++) points.push((Math.random() - 0.5) * 15);
+return points;
+}
+
+update() {
+this.y -= this.speed;
+this.x += Math.sin((this.y + this.wobbleOffset) * 0.02) * 0.5;
+}
+
+draw() {
+if (this.popped) return;
+ctx.save();
+ctx.translate(this.x, this.y);
+
+// String
+ctx.beginPath();
+ctx.moveTo(0, this.r);
+ctx.quadraticCurveTo(this.stringPath[0], this.r + 20, this.stringPath[1], this.r + 40);
+ctx.quadraticCurveTo(this.stringPath[2], this.r + 60, 0, this.r + 80);
+ctx.strokeStyle = "#94a3b8";
+ctx.lineWidth = 2;
+ctx.stroke();
+
+// Balloon Body
+ctx.beginPath();
+ctx.ellipse(0, 0, this.r, this.r * 1.2, 0, 0, Math.PI * 2);
+let grad = ctx.createRadialGradient(-10, -15, 5, 0, 0, this.r);
+grad.addColorStop(0, "white");
+grad.addColorStop(0.3, this.color);
+grad.addColorStop(1, this.darkenColor(this.color));
+ctx.fillStyle = grad;
+ctx.fill();
+
+ctx.strokeStyle = "rgba(0,0,0,0.1)";
+ctx.lineWidth = 1;
+ctx.stroke();
+
+// Shine
+ctx.beginPath();
+ctx.ellipse(-this.r*0.3, -this.r*0.4, this.r/4, this.r/8, Math.PI / 4, 0, Math.PI * 2);
+ctx.fillStyle = "rgba(255,255,255,0.4)";
+ctx.fill();
+
+// Text
+ctx.fillStyle = "#1e293b";
+ctx.font = "bold 24px Quicksand";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText(this.text, 0, 0);
+
+ctx.restore();
+}
+
+darkenColor(hsl) {
+return hsl.replace("75%", "60%"); 
+}
+}
+
+function startGame() {
+state.score = 0;
+state.lives = config.maxLives;
+state.currentQuestionIndex = 0;
+state.gameActive = true;
+state.balloons = [];
+
+startModal.classList.add('hidden');
+gameOverModal.classList.add('hidden');
+questionBox.classList.remove('hidden');
+
+updateHUD();
+nextQuestion();
+gameLoop();
+}
+
+function resetGame() {
+startGame();
+}
+
+function nextQuestion() {
+if (state.currentQuestionIndex >= config.totalQuestions) {
+endGame(true);
+return;
+}
+
+state.currentQuestion = generateQuestion();
+state.questionSolved = false;
+state.balloons = [];
+state.currentQuestionIndex++;
+
+renderQuestionUI();
+updateHUD();
+}
+
+function renderQuestionUI() {
+const q = state.currentQuestion;
+let html = '';
+
+const icon = q.isForward ? '<i class="fas fa-arrow-right text-green-500 text-sm"></i>' : '<i class="fas fa-arrow-left text-orange-500 text-sm"></i>';
+const infoText = q.isForward ? 'İleri' : 'Geri';
+
+html += `<div class="text-sm text-slate-400 font-normal mb-1 flex items-center justify-center gap-2">${q.step}'şer ${infoText} ${icon}</div>`;
+
+q.sequence.forEach((num, idx) => {
+if (num === null) {
+html += `<span class="missing-number mx-2">?</span>`;
+} else {
+html += `<span class="mx-2">${num}</span>`;
+}
+if (idx < q.sequence.length - 1) {
+html += `<span class="text-slate-300">-</span>`;
+}
+});
+questionBox.innerHTML = html;
+}
+
+function spawnBalloonWave() {
+if (state.questionSolved) return;
+
+const correctAnswer = state.currentQuestion.answer;
+const step = state.currentQuestion.step;
+
+let wrong1 = correctAnswer + step;
+let wrong2 = correctAnswer - step;
+
+// Yanlış cevaplar da 2 basamaklı kalmalı ve mantıklı olmalı
+if (wrong2 < 10) wrong2 = correctAnswer + (step * 2);
+if (wrong1 > 99) wrong1 = correctAnswer - (step * 2);
+
+if (wrong1 === correctAnswer) wrong1 += step;
+if (wrong2 === correctAnswer) wrong2 -= step;
+
+// Eğer yine çakışma varsa rastgelelik ekle
+while(wrong1 === correctAnswer || wrong1 === wrong2) wrong1 += Math.floor(Math.random()*5)+1;
+
+const options = [correctAnswer, wrong1, wrong2];
+options.sort(() => Math.random() - 0.5);
+
+const segment = canvas.width / 3;
+
+options.forEach((opt, i) => {
+const isCorrect = (opt === correctAnswer);
+const b = new Balloon(opt, isCorrect);
+b.x = (segment * i) + (segment / 2) + (Math.random() * 40 - 20);
+b.y += Math.random() * 100;
+state.balloons.push(b);
+});
+}
+
+function updateHUD() {
+scoreDisplay.textContent = state.score;
+qCountDisplay.textContent = state.currentQuestionIndex;
+livesDisplay.innerHTML = '';
+for (let i = 0; i < config.maxLives; i++) {
+livesDisplay.innerHTML += (i < state.lives) 
+? '<i class="fas fa-heart text-red-500"></i>' 
+: '<i class="fas fa-heart text-slate-300"></i>';
+}
+}
+
+function createFloatingText(x, y, text, isPositive) {
+const el = document.createElement('div');
+el.className = 'floating-text';
+el.textContent = text;
+el.style.left = x + 'px';
+el.style.top = y + 'px';
+el.style.color = isPositive ? '#22c55e' : '#ef4444';
+uiLayer.appendChild(el);
+setTimeout(() => el.remove(), 1000);
+}
+
+function handleInput(x, y) {
+if (!state.gameActive || state.questionSolved) return;
+
+for (let i = state.balloons.length - 1; i >= 0; i--) {
+const b = state.balloons[i];
+const dx = x - b.x;
+const dy = y - b.y;
+const dist = Math.sqrt(dx*dx + dy*dy);
+
+if (dist < b.r * 1.2 && !b.popped) {
+b.popped = true;
+
+if (b.isCorrect) {
+state.score += config.pointsCorrect;
+createFloatingText(x, y, `+${config.pointsCorrect}`, true);
+state.questionSolved = true;
+
+const blankSpan = questionBox.querySelector('.missing-number');
+if (blankSpan) {
+blankSpan.textContent = b.text;
+blankSpan.style.color = "#22c55e";
+blankSpan.style.borderColor = "#22c55e";
+}
+setTimeout(() => nextQuestion(), 1000);
+} else {
+state.score += config.pointsWrong;
+state.lives--;
+createFloatingText(x, y, `${config.pointsWrong}`, false);
+updateHUD();
+if (state.lives <= 0) endGame(false);
+}
+
+state.balloons.splice(i, 1); 
+break;
+}
+}
+}
+
+function endGame(completed) {
+state.gameActive = false;
+gameOverModal.classList.remove('hidden');
+questionBox.classList.add('hidden');
+
+const title = document.getElementById('endTitle');
+const scoreEl = document.getElementById('finalScore');
+const starCont = document.getElementById('starContainer');
+
+scoreEl.textContent = state.score;
+
+let starCount = 0;
+const maxScore = config.totalQuestions * config.pointsCorrect;
+const percentage = (state.score / maxScore) * 100;
+
+if (percentage >= 80) starCount = 3;
+else if (percentage >= 50) starCount = 2;
+else if (percentage > 0) starCount = 1;
+
+if (state.lives <= 0) {
+title.textContent = "Canın Bitti!";
+title.className = "text-3xl font-bold mb-4 text-red-400";
+} else {
+title.textContent = "Tebrikler!";
+title.className = "text-3xl font-bold mb-4 text-green-400";
+}
+
+let starsHtml = '';
+for(let i=1; i<=3; i++) {
+starsHtml += (i <= starCount) 
+? '<i class="fas fa-star star-icon"></i>' 
+: '<i class="fas fa-star star-icon star-empty"></i>';
+}
+starCont.innerHTML = starsHtml;
+}
+
+canvas.addEventListener('mousedown', (e) => handleInput(e.clientX, e.clientY));
+canvas.addEventListener('touchstart', (e) => {
+e.preventDefault();
+const touch = e.touches[0];
+handleInput(touch.clientX, touch.clientY);
+}, {passive: false});
+
+function gameLoop(timestamp) {
+if (!state.gameActive) return;
+
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+if (!state.questionSolved && timestamp - state.lastSpawnTime > state.spawnInterval) {
+spawnBalloonWave();
+state.lastSpawnTime = timestamp;
+}
+
+for (let i = state.balloons.length - 1; i >= 0; i--) {
+const b = state.balloons[i];
+b.update();
+b.draw();
+if (b.y < -100) state.balloons.splice(i, 1);
+}
+requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
